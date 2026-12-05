@@ -1,0 +1,311 @@
+# Spectral Graph Sampling
+
+Research code for the paper **"Spectral Graph Sampling"** by Kyle Wilson,
+Ian Ludden, Kyle Asbury, and Nathan Chen.
+
+The method draws random graphs whose Laplacian spectrum approximately matches
+that of a given exemplar graph. It embeds the exemplar spectrally, turns
+pairwise distances in that embedding into edge inclusion probabilities through
+a Gaussian kernel at a selected temperature, and draws edges by weighted random
+sampling.
+
+This repository contains the sampler, the baselines it is compared against, and
+a self-contained pipeline for each figure and table in the paper.
+
+## Quick start
+
+```bash
+pip install -r py/requirements.txt
+python demo.py
+```
+
+`demo.py` needs no data: it uses networkx's built-in karate club graph, selects
+a temperature by grid search, draws one sample, and prints the sample's
+spectrum beside the exemplar's. Point it at any GML to use a different
+exemplar:
+
+```bash
+python demo.py graphFiles/Email.gml -k 10
+python demo.py --help
+```
+
+## Install
+
+Python 3.12 is what the results were produced with; 3.10+ should work.
+
+```bash
+pip install -r py/requirements.txt
+```
+
+That covers our sampler, the SGF baseline, and every figure and table except
+the CELL and SKSG columns. Those two baselines need more:
+
+| Baseline | Additional requirement |
+|---|---|
+| CELL | `torch` (in `requirements.txt`; large, but imported lazily inside the CELL path only) |
+| SKSG | **MATLAB**, with a C compiler for its MEX files and the Optimization Toolbox for `linprog` |
+
+MATLAB is a hard requirement for SKSG and there is no open substitute: upstream
+calls IBM CPLEX, whose MATLAB connector IBM discontinued, and
+`extern/sksg_support/cplexlp.m` shims that onto `linprog`. Without MATLAB, the
+SKSG column of Table 1 and its row in Table 3 cannot be reproduced; everything
+else can.
+
+## Get the graph data
+
+No graph data is committed. Every exemplar in the paper is produced by one of
+these scripts, each run **from the repo root**, writing into `graphFiles/`:
+
+```bash
+python py/download_shine_kempe_graphs.py   # Airport, Email, EuroRoad, Health, Wiki, Grid_900
+python py/download_sgf_graphs.py           # Facebook, Girvan, Lancichinetti
+python py/download_1dsfm.py                # CV_* landmarks, incl. Ellis_Island, Roman_Forum
+python py/make_classic_graphs.py           # karate
+```
+
+Three of the four are cheap to re-run: they cache their downloads under `/tmp`
+and leave an existing GML alone, so an interrupted run can simply be repeated.
+Three practical notes:
+
+- `py/download_1dsfm.py` pulls a single **642MB** tarball and is the exception —
+  it stages into a temporary directory and rewrites its GMLs, so re-running it
+  re-downloads. Run it once. The paper uses two of the landmarks it contains;
+  the rest are extracted at no extra cost.
+- `py/download_sgf_graphs.py` **compiles a C generator** (the SGF authors' copy
+  of Lancichinetti's `benchmark_2_1`), so it needs a working C toolchain.
+- `py/make_classic_graphs.py` downloads nothing — networkx carries Zachary's
+  karate club. The script strips networkx's edge weights, which this pipeline
+  requires: our exemplars are unweighted, and networkx's Laplacian routines
+  honour weights by default, which would shift the spectrum.
+
+The committed trial schemas cover all eleven exemplars, so the runners expect
+all eleven to be present. To work with a subset instead, delete that
+experiment's `schema.json` and re-run its `make_schema.py`: schema generation
+skips any dataset whose GML is absent and reports which ones it dropped, and
+the missing cells come out blank in the rendered table.
+
+## Where each exemplar comes from
+
+The paper reports on eleven exemplar graphs. None is redistributed here; each is
+either downloaded from its original public source or generated from published
+parameters. The per-dataset reasoning — why a particular ego-network or
+realization was chosen, and where our sizes differ from the originating paper's
+— is documented in the docstring of each script.
+
+| Exemplar | Source | Obtained by |
+|---|---|---|
+| Airport | US top-500 airport network, Opsahl 2002 (`opsahl.co.uk`) | download |
+| Email | Univ. Rovira i Virgili email network, Arenas (KONECT) | download |
+| EuroRoad | European road network, Šubelj & Bajec (KONECT) | download |
+| Health | Adolescent friendship network, combined `moreno_health` (KONECT) | download |
+| Wiki | Wikipedia editorial-norms hyperlinks, Heaberlin & DeDeo (`santafe.edu`) | download |
+| Grid 900 | 30x30 square lattice, per Shine & Kempe's 900 vertices / 1740 edges | generated |
+| Facebook | SNAP ego-Facebook, ego 107, McAuley & Leskovec | download |
+| Girvan | Girvan–Newman benchmark | generated |
+| Lancichinetti | LFR benchmark | generated |
+| CV_Ellis_Island | 1DSfM, Wilson & Snavely (`landmark.cs.cornell.edu`) | download |
+| CV_Roman_Forum | 1DSfM, Wilson & Snavely | download |
+
+The two synthetic benchmarks are generated by the SGF authors' own vendored copy
+of Lancichinetti's `benchmark_2_1` package, compiled by the download script,
+with parameters taken verbatim from that repository's `parameters.dat` — not
+reimplemented against networkx, which cannot express the Girvan–Newman degree
+exponent of 1. Both are deterministic: the generator is reseeded to the
+repository's committed value (211254) before each graph.
+
+One dataset in the originating comparisons is deliberately absent. SGF's
+**Add Health** rows use per-school networks from the National Longitudinal Study
+of Adolescent to Adult Health, which require a data use agreement and cannot be
+scripted; the public combined KONECT dataset is already carried as `Health`.
+`py/download_sgf_graphs.py --all-egos` and `--realizations N` emit the full ten
+Facebook ego-networks and N benchmark realizations respectively, if you want the
+spread rather than the single row the tables report.
+
+## Reproduce a figure or table
+
+One self-contained directory per paper artifact, each run end to end from the
+repo root:
+
+| Paper artifact | Command |
+|---|---|
+| Figure 1 — method flowchart | `bash figure1_process/build.sh` |
+| Figure 2 — eigenvalue KDE, Email exemplar | `bash figure2_kde/run_all.sh` |
+| Figure 3 — the temperature parameter | `bash figure3_temperature/run_all.sh` |
+| Figure 4 — grid-search temperature selection | `bash figure4_gridsearch/run_all.sh` |
+| Figure 5 — the embedding-dimension parameter | `bash figure5_embeddim/run_all.sh` |
+| Table 1 — sample quality | `bash table1_quality/run_all.sh` |
+| Table 2 — edge overlap | `bash table2_overlap/run_all.sh` |
+| Table 3 — runtime | `bash table3_runtime/run_all.sh` |
+
+Figures 2 through 5 and all three tables follow the same **schema → run → viz**
+shape: a `make_schema.py` writes one JSON trial per cell into
+`experiments/<name>/`, a `run.py` executes those trials across a process pool,
+and a `viz.py` or `make_table.py` renders the result. Runs are **resumable** —
+a trial whose output file already exists is skipped, so an interrupted run can
+be restarted. Most of these directories carry their own README with the
+per-pane or per-column detail; `figure1_process/`, `table1_quality/` and
+`table3_runtime/` do not. Figure 1 is a TikZ diagram with no data behind it,
+and needs `latexmk` plus `pdftoppm`.
+
+Table 1's aggregate (`experiments/table1_quality/results.json`) and Table 3's
+timings are committed, so Table 2 — which reduces statistics logged during
+Table 1's runs — rebuilds without re-running anything, and each table's
+`make_table.py` reproduces the published LaTeX from the shipped data.
+
+## Running on your system
+
+Nothing here needs editing to produce correct results on a different machine:
+**pool sizes affect speed, not the published numbers.** Two different mechanisms
+guarantee that, worth knowing if you change anything:
+
+- Our sampler's draws are **bit-identical across worker counts** — each sigma's
+  chunks partition the sample index range and seed from it, so 1 worker and 37
+  workers yield the same graphs. The same holds for the selected temperature:
+  `sigma_opt` agrees to all 17 digits at 1, 4, 16, and 64 workers.
+- SGF's draws seed from the sample slot index, so they are pool-size
+  independent too.
+- CELL's are *not*. At `num_threads=1` it runs one seeded RNG stream; above
+  that it fans out with per-sample seeds, giving different (equally valid)
+  draws. Table 1 therefore pins CELL to `num_threads=1` explicitly, so its
+  quality numbers do not depend on your core count. Table 3 does vary it, but
+  reports time rather than sample quality.
+
+In the quality pipelines, the machine-sized pool parallelizes *scoring*, which
+is deterministic. One default is still worth overriding, and two constants must
+be left alone.
+
+### Worker counts adapt, but via `os.cpu_count()`
+
+`SpectralGraphSampler` and the trial runners size their process pools from
+`os.cpu_count()`. That reports the machine's physical CPU count and **ignores
+cgroup, container, and scheduler affinity limits**, so inside a constrained
+allocation the default oversubscribes badly:
+
+```
+# on a 256-CPU host restricted to 4 CPUs (taskset / SLURM / Docker):
+os.cpu_count()               = 256
+len(os.sched_getaffinity(0)) = 4
+sampler default num_threads  = 256   <-- 256 workers on 4 CPUs
+```
+
+If you are running under any kind of CPU limit, pass an explicit count:
+
+```python
+SpectralGraphSampler(num_threads=len(os.sched_getaffinity(0)))
+```
+
+Oversubscription is not subtle — on 4 available CPUs, Airport's fit plus 100
+draws took 0.76s right-sized versus 4.45s at 32 workers. Very high worker counts
+hurt on a big machine too, because these graphs are small enough that pool
+overhead dominates: on a 256-CPU host the same workload ran in 0.98s
+single-threaded, 0.77s at 8 threads, and 2.85s at 256. (`demo.py` caps itself at
+8 workers for this reason.)
+
+### Safe to change
+
+| Where | Default | Note |
+|---|---|---|
+| any `num_threads` / pool size | `os.cpu_count()` | results unaffected; see above |
+| `figure3_temperature/params.py`, `figure5_embeddim/params.py` `NUM_THREADS` | `8` | |
+| `expt_common/sampler_params.py` `SKSG_NUM_PROCS` | `50` | concurrent MATLAB processes. Pure scheduling — the wrapper sums per-sample time, so the reported figure is unchanged. **Lower this**: 50 MATLAB processes will thrash a workstation. |
+
+### Do not change
+
+| Where | Value | Why |
+|---|---|---|
+| `table3_runtime/params.py` `TIMING_THREAD_COUNTS` | `[1, 20]` | these *are* Table 3's two column blocks. On fewer than 20 cores the 20-thread block measures oversubscription, not parallel speedup, and is not comparable to the published numbers. |
+| `expt_common/sampler_params.py` `SKSG_SAMPLE_TIMEOUT_SEC` | `7200` | a stated methodological bar, not a convenience timeout. Health's `100/0/0` row is the result that no SKSG draw clears 2 hours. |
+| `NUM_SAMPLES` (100), `FIRST_K` (3), `CELL_H`/`CELL_STEPS`, `SKSG_NUM_OPT_STEPS`, the `sel_*` search knobs | — | method parameters the paper reports. |
+
+### What it costs to re-run
+
+Serial-equivalent totals across all eleven datasets, as Table 3 reports them,
+measured on the compute node the paper's timings came from:
+
+| Method | Table 3 total | Comment |
+|---|---|---|
+| ours | 17 min (1 thread), 1.4 min (20 threads) | |
+| SGF | 16 min | |
+| CELL | 1.5 min (1 thread), 0.3 min (20 threads) | needs `torch` |
+| **SKSG** | **772 CPU-hours** | needs MATLAB; ~15 h wall-clock at the 50-way fan-out |
+
+So everything except SKSG reproduces in well under an hour. SKSG is the
+expensive column by three orders of magnitude — Grid 900 and Health alone are
+about 200 CPU-hours each, against the 2-hour-per-draw bar.
+
+## Correctness checks
+
+Three scripts verify contracts the rest of the code depends on. They are the
+evidence behind claims made in the sources that cite them, and are runnable:
+
+```bash
+python py/validate_pps.py           # the systematic-PPS draw's marginals
+python py/zero_temp_support.py      # the sigma -> 0 support, Proposition 3.2
+python py/validate_cell_native.py   # our CELL port vs upstream, 11 datasets x 25 seeds
+```
+
+The CELL one needs `extern/CELL/` cloned first (see below); it exits with a
+pointer to the setup script if it is missing.
+
+## Baselines
+
+Two of the three baselines are third-party code, fetched and patched by setup
+scripts rather than vendored here:
+
+```bash
+bash extern/setup_scripts/setup_cell.sh   # CELL (Heidrich et al.)
+bash extern/setup_scripts/setup_sksg.sh   # SKSG (Shine & Kempe) — needs MATLAB
+```
+
+SKSG does not build as distributed; `extern/SKSG_README.md` documents the five
+gaps the setup script closes, including the `cplexlp` shim onto MATLAB's
+`linprog`.
+
+The third baseline, SGF (Spectral Graph Forge), needs no setup: it is a
+networkx algorithm, and both Table 1 and Table 3 call `nx.spectral_graph_forge`
+directly. Note what that means for the timing: the reference implementation
+re-runs `eigh` on every call and has no fit/sample split, so Table 3 charges
+SGF the full eigendecomposition per draw. `extern/driver_scripts/sgf_refactored.py`
+is a fit/sample-split version we wrote — one `eigh` in `fit`, draws fanned out
+after, the same shape as our sampler — but no published number uses it; it is
+included so the comparison we did *not* make is inspectable.
+
+## Layout
+
+| Path | What it holds |
+|---|---|
+| `demo.py` | smallest end-to-end example; no data required |
+| `py/` | the sampler (`spectral_graph_sampler.py`), spectral utilities, the data scripts, the correctness checks |
+| `expt_common/` | shared across experiments: dataset registry, sampler hyperparameters, trial runner, graph statistics |
+| `experiments/` | trial schemas and committed aggregates; per-trial outputs are generated and gitignored |
+| `figure1_process/` … `figure5_embeddim/` | one directory per paper figure |
+| `table1_quality/`, `table2_overlap/`, `table3_runtime/` | one directory per paper table |
+| `extern/` | baseline wrappers, setup scripts, and the support files SKSG needs but does not ship |
+
+## Citing
+
+See `CITATION.cff`.
+
+## License
+
+BSD 3-Clause — see `LICENSE`.
+
+The baseline sources are not redistributed here; the setup scripts clone them
+from upstream, and they carry their own licenses. Two files in this repository
+*are* derived from them — `extern/driver_scripts/cell_wrapper.py` from CELL
+(MIT) and `extern/setup_scripts/sksg_fixes.patch` from SKSG (BSD 3-Clause) —
+and `THIRD_PARTY_NOTICES.md` reproduces both upstream notices and says exactly
+what is derived.
+
+## AI Disclosure
+
+The core method code was initially hand-written, followed by AI refactors, subject
+to careful acceptance testing. AI was not the source of the core method, which was
+devised by the authors. The authors used Claude Opus 4.8/5 and Claude Sonnet 5
+extensively for coding up experiments, which were later reviewed by hand. Claude
+Opus 5 was used to prepare the code for release, accompanied by human review.
+
+The entirety of the accompanying manuscript was written by the (human) authors.
+No text in the manuscript was AI-generated.
+
+Naturally, the authors assume responsibility for the content and correctness of the work.

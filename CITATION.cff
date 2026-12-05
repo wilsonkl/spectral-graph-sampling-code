@@ -1,0 +1,34 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite the paper below."
+title: "Spectral Graph Sampling: research code"
+abstract: >-
+  Code, experiment schemas, and figure/table pipelines accompanying the paper
+  "Spectral Graph Sampling".
+type: software
+authors:
+  - family-names: Wilson
+    given-names: Kyle
+    affiliation: "Rose-Hulman Institute of Technology"
+  - family-names: Ludden
+    given-names: Ian
+    affiliation: "Rose-Hulman Institute of Technology"
+  - family-names: Asbury
+    given-names: Kyle
+    affiliation: "Purdue University"
+  - family-names: Chen
+    given-names: Nathan
+    affiliation: "Purdue University"
+license: BSD-3-Clause
+preferred-citation:
+  type: article
+  title: "Spectral Graph Sampling"
+  authors:
+    - family-names: Wilson
+      given-names: Kyle
+    - family-names: Ludden
+      given-names: Ian
+    - family-names: Asbury
+      given-names: Kyle
+    - family-names: Chen
+      given-names: Nathan
+  year: 2026

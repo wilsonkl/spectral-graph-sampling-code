@@ -1,0 +1,89 @@
+\documentclass[tikz, border=2mm]{standalone}
+\usepackage{amsmath,amssymb}
+\usetikzlibrary{positioning, arrows.meta, fit, calc, shapes.geometric}
+
+\begin{document}
+% Portions of the TikZ code for this figure were generated with 
+% assistance from Claude Code version 2.1.291 using Sonnet 5, 
+% beginning from a human-generated draft image. 
+\begin{tikzpicture}[
+    io/.style={
+        rectangle, rounded corners, draw, align=center, font=\small, 
+        text width=3cm, inner sep=4pt
+    },
+    stepbox/.style={
+        rectangle, rounded corners, draw, align=center, font=\small,
+        text width=3.1cm, minimum height=1.1cm, inner sep=4pt
+    },
+    optstepbox/.style={
+        stepbox, dashed
+    },
+    phase/.style={
+        rectangle, draw, inner sep=0.45cm, rounded corners
+    },
+    phaselabel/.style={
+        font=\bfseries\small, align=center
+    },
+    arr/.style={-{Latex[length=2.2mm]}}
+]
+
+% ---------- Fitting phase steps ----------
+\node[stepbox] (restrict) {Restrict $G$ to its largest connected component $G^*$};
+\node[stepbox, below=0.55cm of restrict] (laplacian)
+    {Compute normalized Laplacian $\mathcal{L}$ of $G^*$};
+\node[stepbox, below=0.55cm of laplacian] (embed) {%
+    Spectrally embed\\
+    $G^*$ in $\mathbb{R}^K$ using\\ 
+    eigenvectors of $\mathcal{L}$
+};
+\node[optstepbox, below=0.55cm of embed] (gridsearch) {%
+    Select $\sigma$ by log-space grid search\\[2pt]
+     %{\footnotesize (if $\sigma$ not given)}
+};
+\node[stepbox, below=0.55cm of gridsearch] (affinity)
+    {Compute pairwise affinity matrix $P$};
+
+% ---------- Sampling phase steps ----------
+\node[stepbox, right=2.0cm of laplacian] (sample)
+    {Sample $m$ edges by $\pi$ps sampling with sizes from $P$};
+\node[stepbox, below=0.55cm of sample] (filter)
+    {Filter sampled graph $G'$ to largest connected component};
+
+% ---------- Phase grouping boxes ----------
+\node[phase, fit=(restrict)(laplacian)(embed)(gridsearch)(affinity),
+      label={[phaselabel]above:Fitting (once per exemplar)}] (fitbox) {};
+\node[phase, fit=(sample)(filter),
+      label={[phaselabel]above:Sampling (repeat $s$ times)}] (samplebox) {};
+
+% ---------- I/O ----------
+\node[io, left=1.5cm of restrict] (input) {%
+    \textbf{Inputs:}\\
+    Exemplar graph $G$,\\
+    Embedding dim.~$K$,\\
+    Sample size $s$,\\
+    Temp.~$\sigma$ (optional)
+};
+
+\node[io, right=1.5cm of filter] (output) {%
+    \textbf{Outputs:}\\
+    Sampled graphs $\{G_i\}_{i=1}^{s}$
+};
+
+% ---------- Arrows within Fitting ----------
+\draw[arr] (restrict) -- (laplacian);
+\draw[arr] (laplacian) -- (embed);
+\draw[arr] (embed) -- (gridsearch);
+\draw[arr] (gridsearch) -- (affinity);
+
+% ---------- Arrows within Sampling ----------
+\draw[arr] (sample) -- (filter);
+
+% ---------- I/O arrows ----------
+\draw[arr] (input) -- (fitbox.west |- input);
+\draw[arr] (samplebox.east |- output) -- (output);
+
+% ---------- Fitting -> Sampling elbow connector ----------
+\draw[arr] (affinity.east) -| ($(fitbox.east)!0.5!(samplebox.west)$) |- (sample.west);
+
+\end{tikzpicture}
+\end{document}

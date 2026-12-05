@@ -1,0 +1,20 @@
+\resizebox{\textwidth}{!}{\begin{tabular}{lrrrrrrrr}
+\toprule
+& \multicolumn{2}{c}{Graph size} & \multicolumn{4}{c}{Single thread} & \multicolumn{2}{c}{20 threads} \\\cmidrule(lr){2-3}\cmidrule(lr){4-7}\cmidrule(lr){8-9}
+Dataset & $|V|$ & $|E|$ & CELL~\cite{rendsburg_netgan_2020} & SKSG~\cite{shine_generative_2019} & SGF~\cite{baldesi_forge_2018} & Ours & CELL~\cite{rendsburg_netgan_2020} & Ours \\
+\midrule
+\textsc{Airport} & 500 & 2980 & 3.5s & 1.8h & 8.5s & 8.3s & 0.6s & 1.2s \\
+\textsc{Email} & 1133 & 5451 & 6.7s & $>$42h & 50.8s & 47.3s & 1.4s & 4.2s \\
+\textsc{Health} & 2539 & 10455 & 27.6s & $>$200h & 477.9s & 453.0s & 3.9s & 35.4s \\
+\textsc{Euro Road} & 1039 & 1305 & 5.1s & $>$47h & 38.6s & 10.9s & 1.1s & 2.5s \\
+\textsc{Grid 900} & 900 & 1740 & 4.2s & $>$199h & 25.8s & 9.7s & 1.0s & 2.0s \\
+\textsc{Wiki} & 1872 & 15367 & 16.5s & $>$167h & 189.2s & 313.6s & 2.7s & 20.0s \\
+\midrule
+\textsc{Facebook} & 1034 & 26749 & 6.9s & $>$27h & 46.2s & 40.9s & 1.5s & 3.9s \\
+\textsc{Girvan} & 128 & 1024 & 0.4s & 3.9m & 1.3s & 0.7s & 0.6s & 0.7s \\
+\textsc{Lancichinetti} & 1000 & 7611 & 5.3s & 16h & 36.8s & 41.6s & 1.2s & 3.9s \\
+\midrule
+\textsc{CV\_Ellis\_Island} & 247 & 20297 & 1.4s & 25m & 7.5s & 2.4s & 0.8s & 1.0s \\
+\textsc{CV\_Roman\_Forum} & 1134 & 70187 & 9.6s & $>$72h & 70.3s & 81.1s & 1.8s & 6.4s \\
+\bottomrule
+\end{tabular}}

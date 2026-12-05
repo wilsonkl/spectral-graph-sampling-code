@@ -1,0 +1,59 @@
+# Python
+*.pyc
+__pycache__/
+
+# Graph data: every exemplar is produced by a script in py/ (see README).
+# Nothing in here is tracked.
+graphFiles/
+
+# Figure 1 is a standalone TikZ document; these are latexmk's intermediates.
+# Its .png IS tracked -- that is the artifact the manuscript uses.
+figure1_process/*.pdf
+figure1_process/*.aux
+figure1_process/*.log
+figure1_process/*.fls
+figure1_process/*.fdb_latexmk
+
+# Generated experiment outputs. Everything under experiments/ is ignored by
+# default; the schemas and aggregates below are then re-admitted one by one.
+#
+# NOTE on the pattern: git does not descend into a directory excluded by a
+# rule, so a bare `!experiments/*/schema.json` would never take effect. Each
+# directory needs the three-line form -- un-ignore the directory, re-ignore
+# its contents, then un-ignore the specific files. An experiment directory not
+# listed below (e.g. figure4_gridsearch's) is ignored in full, by design.
+experiments/*
+# Graph stats are shared by Table 1 (the lambda_2 column) and Table 3 (the
+# graph-size columns), so they sit at the top level of experiments/.
+!experiments/graph_stats.json
+# Tables 1 and 3: track each experiment's schema and aggregate; the per-trial
+# outputs stay untracked. (Table 2, edge overlap, has no independent experiment
+# dir -- it reduces stats logged during Table 1's runs; see
+# table2_overlap/README.md.)
+!experiments/table1_quality/
+experiments/table1_quality/*
+!experiments/table1_quality/schema.json
+!experiments/table1_quality/results.json
+!experiments/table3_runtime/
+experiments/table3_runtime/*
+!experiments/table3_runtime/timing_schema.json
+!experiments/table3_runtime/timing_results.json
+# Figures 2, 3 and 5: track ONLY the schema -- which sigma the selector chose
+# and what every pane was drawn at. results.json is deliberately NOT tracked
+# for these, unlike the tables': a table's aggregate is 66 cells, but a
+# figure's carries every sample inline for the viz to plot, so it is megabytes
+# and grows with the draw count. The rendered figure is committed instead,
+# which is the artifact that actually matters to a clone.
+!experiments/figure2_kde/
+experiments/figure2_kde/*
+!experiments/figure2_kde/schema.json
+!experiments/figure3_temperature/
+experiments/figure3_temperature/*
+!experiments/figure3_temperature/schema.json
+!experiments/figure5_embeddim/
+experiments/figure5_embeddim/*
+!experiments/figure5_embeddim/schema.json
+
+# Third-party baselines, cloned and patched by extern/setup_scripts/.
+extern/CELL/
+extern/SKSG/

@@ -1,0 +1,20 @@
+\resizebox{\textwidth}{!}{\begin{tabular}{lcccccccccccccc}
+\toprule
+& $G_{*}$ & \multicolumn{2}{c}{CELL~\cite{rendsburg_netgan_2020}} & \multicolumn{3}{c}{SKSG~\cite{shine_generative_2019}} & \multicolumn{2}{c}{SGF~\cite{baldesi_forge_2018}} & \multicolumn{2}{c}{Ours, K=3} & \multicolumn{2}{c}{Ours, K=10} & \multicolumn{2}{c}{Ours, K=20} \\\cmidrule(lr){3-4}\cmidrule(lr){5-7}\cmidrule(lr){8-9}\cmidrule(lr){10-11}\cmidrule(lr){12-13}\cmidrule(lr){14-15}
+Dataset & $\lambda_2$ & $\|\delta \Lambda_3\|$ & $\|G\|_{G^*}$ & t/f/s & $\|\delta \Lambda_3\|$ & $\|G\|_{G^*}$ & $\|\delta \Lambda_3\|$ & $\|G\|_{G^*}$ & $\|\delta \Lambda_3\|$ & $\|G\|_{G^*}$ & $\|\delta \Lambda_3\|$ & $\|G\|_{G^*}$ & $\|\delta \Lambda_3\|$ & $\|G\|_{G^*}$\\
+\midrule
+\textsc{Airport} & 3e-2 & 3.56 & 21.12 & 0/2/98 & \underline{2.10} & 31.53 & 6.86 & 16.66 & 3.49 & 24.56 & 6.10 & 15.42 & 6.90 & 16.23 \\
+\textsc{Email} & 1e-1 & \underline{0.14} & 14.00 & 1/1/98 & 0.29 & 28.48 & 0.95 & 22.85 & 0.27 & 22.03 & 0.28 & 17.12 & 0.25 & 16.42 \\
+\textsc{Health} & 4e-2 & 1.06 & 14.85 & 100/0/0 & - & - & 1.14 & 21.12 & \underline{0.40} & 24.03 & 0.41 & 16.88 & 0.47 & 16.81 \\
+\textsc{Euro Road} & 5e-4 & 17.44 & 62.32 & 9/29/62 & 14.23 & 103.09 & 49.10 & 26.26 & \underline{3.50} & 38.42 & 5.29 & 20.11 & 3.64 & 20.10 \\
+\textsc{Grid 900} & 3e-3 & 26.97 & 40.86 & 99/0/1 & - & - & 51.03 & 57.46 & \underline{0.12} & 19.35 & 0.13 & 11.51 & 0.13 & 9.29 \\
+\textsc{Wiki} & 1e-1 & \underline{0.19} & 15.96 & 32/1/67 & 0.47 & 29.06 & 1.24 & 22.69 & 1.66 & 24.95 & 0.39 & 16.93 & 0.50 & 16.72 \\
+\midrule
+\textsc{Facebook} & 2e-2 & 0.68 & 30.76 & 2/10/88 & 4.32 & 87.95 & 1.52 & 31.85 & 2.09 & 51.91 & \underline{0.23} & 26.64 & 0.28 & 25.88 \\
+\textsc{Girvan} & 2e-1 & \underline{0.08} & 13.02 & 0/0/100 & 0.66 & 21.89 & 0.42 & 17.63 & 0.11 & 17.54 & \underline{0.08} & 15.54 & 0.12 & 13.65 \\
+\textsc{Lancichinetti} & 1e-1 & 0.38 & 19.05 & 0/10/90 & 0.77 & 35.55 & 0.56 & 26.81 & 0.31 & 28.27 & 0.28 & 24.31 & \underline{0.18} & 23.16 \\
+\midrule
+\textsc{CV\_Ellis\_Island} & 4e-1 & 0.74 & 36.17 & 0/48/52 & 0.25 & 21.85 & 0.58 & 15.58 & 0.19 & 31.14 & \underline{0.12} & 17.14 & 0.18 & 19.54 \\
+\textsc{CV\_Roman\_Forum} & 4e-2 & 1.76 & 50.20 & 2/6/92 & 1.42 & 82.54 & 0.81 & 35.02 & \underline{0.16} & 58.86 & 0.37 & 49.05 & 0.34 & 47.70 \\
+\bottomrule
+\end{tabular}}

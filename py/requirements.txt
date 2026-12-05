@@ -1,0 +1,16 @@
+# Core: our sampler, the SGF baseline, and every figure and table except the
+# CELL and SKSG columns.
+numpy
+scipy
+networkx
+pandas
+matplotlib
+seaborn
+
+# CELL baseline only. torch is a large install and is imported lazily, inside
+# the CELL code path, so everything else runs without it. Upstream CELL
+# declares these in its own setup.cfg, but extern/setup_scripts/setup_cell.sh
+# only clones the repo (cell_wrapper.py puts extern/CELL/src on sys.path), so
+# they are not installed as a side effect of that script.
+torch
+threadpoolctl

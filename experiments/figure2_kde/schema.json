@@ -1,0 +1,17 @@
+[
+  {
+    "index": 0,
+    "dataset_name": "Email",
+    "dataset_file": "./graphFiles/Email.gml",
+    "method_key": "wrs",
+    "method_column": "wrs",
+    "kind": "wrs",
+    "embedding_dimension": 10,
+    "num_samples": 1000,
+    "sample_seed_base": 20260713,
+    "experiment_outdir": "./experiments/figure2_kde",
+    "temperature": 0.03125,
+    "sel_sigma_lo": 0.0078125,
+    "sel_sigma_hi": 1
+  }
+]

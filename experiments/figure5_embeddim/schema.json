@@ -1,0 +1,47 @@
+[
+  {
+    "index": 0,
+    "dataset_name": "Email",
+    "dataset_file": "./graphFiles/Email.gml",
+    "method_key": "k3",
+    "method_column": "k3",
+    "kind": "sweep",
+    "embedding_dimension": 3,
+    "num_samples": 20000,
+    "sample_seed_base": 20260713,
+    "experiment_outdir": "./experiments/figure5_embeddim",
+    "temperature_lo": 0.0078125,
+    "temperature_hi": 4.0,
+    "temperature_seed": 42
+  },
+  {
+    "index": 1,
+    "dataset_name": "Email",
+    "dataset_file": "./graphFiles/Email.gml",
+    "method_key": "k10",
+    "method_column": "k10",
+    "kind": "sweep",
+    "embedding_dimension": 10,
+    "num_samples": 20000,
+    "sample_seed_base": 20270713,
+    "experiment_outdir": "./experiments/figure5_embeddim",
+    "temperature_lo": 0.0078125,
+    "temperature_hi": 4.0,
+    "temperature_seed": 42
+  },
+  {
+    "index": 2,
+    "dataset_name": "Email",
+    "dataset_file": "./graphFiles/Email.gml",
+    "method_key": "k20",
+    "method_column": "k20",
+    "kind": "sweep",
+    "embedding_dimension": 20,
+    "num_samples": 20000,
+    "sample_seed_base": 20280713,
+    "experiment_outdir": "./experiments/figure5_embeddim",
+    "temperature_lo": 0.0078125,
+    "temperature_hi": 4.0,
+    "temperature_seed": 42
+  }
+]

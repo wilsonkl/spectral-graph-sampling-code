@@ -1,0 +1,224 @@
+Fixes applied to the vendored SKSG tree by setup_sksg.sh. Apply from extern/SKSG
+with `patch -p1`. Six independent changes; see SKSG_README.md for evidence.
+
+This diff quotes source from SKSG (https://github.com/alanadakotashine/spectral_generation),
+Copyright (c) 2014 Elias, BSD 3-Clause. See THIRD_PARTY_NOTICES.md for the notice.
+
+fiedRoundEigScore.c
+  1. compAlpha() -- min() is not a C standard function and is defined nowhere
+     in the distributed source, so all three calls fail to link ("undefined
+     reference to `min'"). Every argument is a double, so fmin() from <math.h>
+     (already included) is the intended semantics.
+
+  2. line ~230 -- restores a missing `{`. The line above it is the commented-out
+     original, which ends in `{`; whoever replaced it dropped the brace, so the
+     block's closing `}` closes the enclosing loop early. Without this the file
+     does not even parse (23 errors from gcc 12; 0 after).
+
+     Together, (1) and (2) mean SKSG as published cannot be built in its
+     distributed state -- worth noting in the manuscript's reproducibility notes.
+
+  3. MEMORY LEAK. mexFunction never released `locations`, `data`, the per-edge
+     key doubles, or the edgeLocs array inside each surviving hash entry --
+     roughly 30 MB per call at n=1133. criticalCutRounding calls this from
+     inside driveDownSpecGap's while loop, so a draw that fails to converge
+     leaks without bound: one observed sample reached 724 GB RSS (72% of a
+     1 TB shared machine) before being killed. The per-iteration
+     malloc(sizeof(double)) is replaced by one pooled block of identical
+     lifetime, and locations/data/pool/edgeLocs are freed at the end.
+     Verified bit-identical output on a fixed seed; peak RSS over six samples
+     falls from unbounded to 2.4 GB.
+     The entry orphaned by HASH_REPLACE is deliberately left unfreed: that path
+     replaces an entry with a mutated copy of itself, so the pointer typically
+     aliases the live one and freeing it would be a use-after-free.
+
+spectralGen.m
+  4. genCut() -- was `1:size(ey2)`. size() returns [rows cols], and a non-scalar
+     colon operand is an error in modern MATLAB (older releases silently took
+     the first element). ey2 is an n-by-1 eigenvector, so the intended bound is
+     size(ey2,1) -- exactly the idiom the sibling genkthCut already uses.
+
+  5. rng('shuffle') removed from singleFlipAll, driveDownSpecGap and
+     configurationModel. Each reseeded the global stream from system entropy on
+     every call, overriding any seed the caller set and making runs
+     irreproducible -- a published comparison needs a fixed seed to be
+     replicable. sksg_run.m now seeds once via rng(seed,'twister') and that
+     governs the whole run. NOTE this changes no distribution, only whether the
+     draw is controllable.
+
+  6. recordSpec() -- additionally emit the surviving original vertex indices.
+     recordSpec deletes zero-degree nodes and renumbers before writing the CSV,
+     which destroys the mapping back to input vertices; any statistic needing
+     vertex correspondence (our seminorm ||G||_{G*}) would be silently wrong
+     rather than error out. Output-only -- no algorithmic step is touched.
+
+--- a/fiedRoundEigScore.c
++++ b/fiedRoundEigScore.c
+@@ -51,9 +51,13 @@
+ }
+ 
+ double compAlpha(double add1, double add2, double remove1, double remove2){
+-    double alpha = min(remove1,remove2);
+-    double alpha2 = min(1-add1,1-add2);
+-    alpha = min(alpha,alpha2);
++    /* PATCH: min() is not a C standard function and is defined nowhere in the
++       distributed source, so these three calls fail to link. Every argument
++       here is a double, so fmin() from <math.h> (already included above) is
++       the intended semantics. */
++    double alpha = fmin(remove1,remove2);
++    double alpha2 = fmin(1-add1,1-add2);
++    alpha = fmin(alpha,alpha2);
+     return alpha;
+ }
+ 
+@@ -159,6 +163,15 @@
+     int* locations = (int*)malloc(m*sizeof(int));
+     //two value for every edge, thes tart and end vertex
+     int* data = (int*)malloc(m*2*sizeof(int));
++    /* PATCH (leak): the per-edge key below was malloc'd one double at a time
++       inside the n^2 loop and never freed -- heap_destroy must not free keys,
++       because two heap_insert call sites pass stack addresses. One pooled
++       block has identical lifetime (it must outlive the heap, and is released
++       at the end of mexFunction) and collapses ~m small allocations into one.
++       This function is called repeatedly from driveDownSpecGap's while loop,
++       so the old behaviour leaked ~30 MB per call and reached ~700 GB on a
++       non-converging draw. */
++    double* valuePool = (double*)malloc(m*sizeof(double));
+     heap hAdd;
+     heap_create(&hAdd,0,NULL);
+     heap hSub;
+@@ -182,7 +195,11 @@
+         for (j=i+1;j<n;++j){
+             //mexPrintf("edge %d %d \n",i,j);
+             //for every pair, either they have the same sign or not
+-            double* value = (double*)malloc(sizeof(double));
++            /* PATCH (leak): was malloc(sizeof(double)) per iteration; now a
++               slot in valuePool. point is bounds-checked against m below, and
++               the pool has m slots, so the indexing is exactly as safe as the
++               existing locations/data writes. */
++            double* value = valuePool + point;
+             if (point > (m-1)){
+                 mexPrintf("point is too large \n");
+                 break;
+@@ -227,7 +244,7 @@
+             //    edgeChange = 1;
+             //}
+             //if (absValue > 0.0000000000001 && edgeChange == 1){
+-            if (absValue > 0.0000000000001)
++            if (absValue > 0.0000000000001) {
+             // //lets us know if the value was new or not
+                 valueLocPair = NULL;
+                 if(hashEmpty == 1){
+@@ -515,9 +532,25 @@
+ 
+     HASH_ITER(hh, valueLocPairs, current_user, tmp) {
+          HASH_DEL(valueLocPairs,current_user);  /* delete; users advances to next */
++         /* PATCH (leak): free(current_user) released the entry struct but not
++            the edgeLocs array hanging off it. The grow path already frees the
++            OLD array (free(toDelete)), so only the surviving one leaked. */
++         free(current_user->edgeLocs);
+          free(current_user);            /* optional- if you want to free  */
+     }
+ 
++    /* PATCH (leak): locations and data were never released. Safe here and not
++       earlier: the heap stores locations+point as entry VALUES, read through
++       min_loc_add/min_loc_sub inside the loop above but never after it.
++       NOTE: the entry orphaned by HASH_REPLACE is deliberately NOT freed --
++       that path replaces an entry with a mutated copy of itself, so the
++       'replaced' pointer typically aliases the live one and freeing it would
++       be a use-after-free. That leak is bounded by distinct values rather than
++       growing per call. */
++    free(locations);
++    free(data);
++    free(valuePool);
++
+ }
+ 
+ 
+--- a/spectralGen.m
++++ b/spectralGen.m
+@@ -166,7 +166,10 @@
+ 
+ 
+     function[Y] = singleFlipAll(Y,nonBinPairs)
+-        rng('shuffle')
++        %PATCH: rng('shuffle') removed. It reseeded the global stream from
++        %system entropy on every call, overriding any seed the caller set and
++        %making runs irreproducible. The caller (sksg_run.m) seeds once via
++        %rng(seed,'twister'); this now governs the whole run.
+         ut = triu(Y,0);
+         ut(ut<0)=0.0;
+         ut(ut>1)=1.0;
+@@ -318,7 +321,10 @@
+ 
+ 
+     function [A]=driveDownSpecGap(A,Spec)
+-        rng shuffle;
++        %PATCH: rng('shuffle') removed. It reseeded the global stream from
++        %system entropy on every call, overriding any seed the caller set and
++        %making runs irreproducible. The caller (sksg_run.m) seeds once via
++        %rng(seed,'twister'); this now governs the whole run.
+         zeroDegNodes = find(~(sum(A)));
+         A(zeroDegNodes, :) = [];
+         A(:,zeroDegNodes) = [];
+@@ -625,7 +631,10 @@
+ 
+ %%%%%%%%%%%%%%Gen Models%%%%%%%%%%%%
+ function [A,BeforeRound] = configurationModel(degreeSequence,m)
+-        rng shuffle
++        %PATCH: rng('shuffle') removed. It reseeded the global stream from
++        %system entropy on every call, overriding any seed the caller set and
++        %making runs irreproducible. The caller (sksg_run.m) seeds once via
++        %rng(seed,'twister'); this now governs the whole run.
+         A = zeros(n);
+         stubs = [];
+         for vertex = 1:n
+@@ -667,6 +676,11 @@
+ %%%%%%%%%%%%%%%%%UTILS%%%%%%%%%%%%%%%%%%%%%
+     function recordSpec(rG,graphFileName,specFileName,loc,numGraph)
+         rG = rG - diag(diag(rG));
++        %PATCH: track which original vertices survive the zero-degree deletion
++        %below. Without this the emitted CSV is renumbered and the mapping back
++        %to input vertices is lost, which silently breaks any statistic that
++        %needs vertex correspondence. Output-only; no algorithmic step changes.
++        survivingNodes = 1:size(rG,1);
+         zeroDegs=findZero(rG);
+         %if a degree is zero, computation of symmetric normalized laplacian
+         %will have a division by zero. Removes nodes from graph before
+@@ -677,6 +691,7 @@
+             for i = 1:numZeroDegs
+                 rG(zeroDegs(numZeroDegs+1-i),:)=[];
+                 rG(:,zeroDegs(numZeroDegs+1-i))=[];
++                survivingNodes(zeroDegs(numZeroDegs+1-i))=[];
+             end
+         end
+         rG(isnan(rG)) = 0;
+@@ -684,10 +699,15 @@
+         normLap = computeNormalizedLaplacian(rG);
+         [x0, specNormLap] = eig(normLap);
+         specNormLap = sort(diag(specNormLap));
++        %PATCH: derived before graphFileName is reassigned below, so this is
++        %e.g. specGenNodes_1.txt alongside specGen_1.csv. 1-based indices into
++        %the input vertex set.
++        nodeFileName = strcat(strcat(strcat(graphFileName,'Nodes_'),string(numGraph)),'.txt');
+         graphFileName = strcat(strcat(strcat(graphFileName,'_'),string(numGraph)),'.csv');
+         specFileName = strcat(strcat(strcat(specFileName,'_'),string(numGraph)),'.txt');
+         csvwrite(strcat(loc,graphFileName),rG);
+         dlmwrite(strcat(loc,specFileName),real(specNormLap));
++        dlmwrite(strcat(loc,nodeFileName),survivingNodes(:));
+         clear normLap
+     end
+     
+@@ -722,7 +742,11 @@
+     function [posC,negC] = genCut(ey2)
+         posC = [];
+         negC = [];
+-        for i = 1:size(ey2)
++        %PATCH: was `1:size(ey2)`. size() returns [rows cols], and a non-scalar
++        %colon operand is an error in modern MATLAB (older releases silently
++        %took the first element). ey2 is an n-by-1 eigenvector, so the intended
++        %bound is size(ey2,1) -- exactly the idiom the sibling genkthCut uses.
++        for i = 1:size(ey2,1)
+             if ey2(i) > 0
+                 posC = [posC,i];
+             else
